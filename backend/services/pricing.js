@@ -4,7 +4,11 @@ function toSafeNumber(value, fallback) {
 }
 
 function roundToStep(amount, step) {
-    return Math.round(amount / step) * step;
+    return Number((Math.round(amount / step) * step).toFixed(2));
+}
+
+function ceilToStep(amount, step) {
+    return Number((Math.ceil(amount / step) * step).toFixed(2));
 }
 
 function calculateSuggestedPrice({
@@ -14,29 +18,32 @@ function calculateSuggestedPrice({
 }) {
     const cost = toSafeNumber(unitCost, NaN);
     if (!Number.isFinite(cost) || cost <= 0) {
-        throw new Error('unitCost must be positive number.');
+        throw new Error('unitCost must be a positive number.');
     }
 
     const markup = toSafeNumber(markupPercent, 20);
-    if (markup < 0) {
-        throw new Error('markupPercent cannot be negative.');
+    if (!Number.isFinite(markup) || markup < 0) {
+        throw new Error('markupPercent must be a non-negative number.');
     }
 
     const step = toSafeNumber(roundStep, 1);
     if (!Number.isFinite(step) || step <= 0) {
-        throw new Error('roundStep must be a positive number. ');
+        throw new Error('roundStep must be a positive number.');
     }
 
-    // 1. Apply markup unit cost
+    // 1. Apply markup to unit cost
     const rawPrice = cost * (1 + markup / 100);
 
-    // 2. Round to convenient retail step 
+    // 2. Round to nearest retail step
     let suggested = roundToStep(rawPrice, step);
 
-    // 3. Profit guardrail: ensure suggested price always stays strictly above unitCost
-    const minProfitablePrice = roundToStep(cost + step, step);
+    // 3. Profit guardrail: ensure suggested price stays strictly above unit cost
     if (suggested <= cost) {
-        suggested = Math.max(minProfitablePrice, Number((cost + step).toFixed(2)));
+        const steppedUp = ceilToStep(Math.max(rawPrice, cost), step);
+        suggested =
+            steppedUp > cost
+                ? steppedUp
+                : Number((cost + Math.min(step, 0.01)).toFixed(2));
     }
 
     const roundedPrice = Number(suggested.toFixed(2));
